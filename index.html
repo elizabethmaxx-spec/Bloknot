@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>CodePad</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#0f172a;--surface:#1e293b;--surface2:#334155;--text:#f1f5f9;--muted:#94a3b8;
+    --accent:#38bdf8;--accent2:#0ea5e9;--danger:#ef4444;--success:#22c55e;
+    --radius:12px;--shadow:0 4px 12px rgba(0,0,0,.3);
+  }
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+  body{display:flex;flex-direction:column}
+
+  /* HEADER */
+  header{
+    padding:12px 16px;display:flex;align-items:center;gap:12px;
+    background:var(--surface);border-bottom:1px solid #334155;z-index:10;min-height:56px;
+  }
+  .logo{font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px}
+  .logo span{font-size:22px}
+  .search-box{
+    flex:1;display:flex;align-items:center;background:var(--bg);
+    border-radius:8px;padding:8px 10px;border:1px solid var(--surface2);
+  }
+  .search-box input{flex:1;background:none;border:none;color:var(--text);font-size:14px;outline:none;width:0}
+  .search-box input::placeholder{color:var(--muted)}
+  .btn{
+    padding:8px 12px;border-radius:8px;border:none;background:var(--surface2);
+    color:var(--text);font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px;
+  }
+  .btn:active{opacity:.8}
+  .btn.primary{background:var(--accent);color:#0f172a;font-weight:600}
+
+  /* MAIN */
+  main{flex:1;overflow-y:auto;padding:12px 16px 100px}
+  .empty-state{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty-state .icon{font-size:48px;margin-bottom:12px;opacity:.6}
+
+  /* FILE LIST */
+  .file-card{
+    background:var(--surface);border-radius:var(--radius);padding:14px;margin-bottom:10px;
+    border:1px solid transparent;cursor:pointer;transition:all .15s;position:relative;
+  }
+  .file-card:active{transform:scale(.98);border-color:var(--accent)}
+  .file-card .f-name{font-weight:600;margin-bottom:4px;word-break:break-all}  .file-card .f-preview{font-size:12px;color:var(--muted);margin-bottom:6px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .file-card .f-meta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+  .file-actions{display:flex;gap:8px;margin-top:10px}
+  .file-actions button{
+    padding:6px 10px;border-radius:6px;border:none;font-size:12px;cursor:pointer;
+  }
+  .file-actions .edit{background:rgba(56,189,248,.15);color:var(--accent)}
+  .file-actions .del{background:rgba(239,68,68,.15);color:var(--danger)}
+
+  /* EDITOR */
+  #editor{display:none;flex-direction:column;height:100%}
+  .editor-top{
+    display:flex;align-items:center;gap:10px;padding:8px 12px;
+    background:var(--surface);border-bottom:1px solid var(--surface2);
+  }
+  .editor-top .back{background:none;border:none;color:var(--accent);font-size:18px;cursor:pointer;padding:4px}
+  .editor-top .title{flex:1;font-weight:600;cursor:pointer;border-bottom:1px dashed transparent;padding-bottom:2px}
+  .editor-top .title:active{border-color:var(--accent)}
+  .editor-toolbar{display:flex;gap:8px;padding:8px 12px;background:var(--bg);overflow-x:auto}
+  .toolbar-btn{
+    padding:8px 12px;border-radius:6px;border:1px solid var(--surface2);
+    background:var(--surface);color:var(--text);font-size:12px;cursor:pointer;white-space:nowrap;
+  }
+  .toolbar-btn.active{background:var(--accent);color:#0f172a;border-color:var(--accent)}
+  .editor-area{flex:1;position:relative}
+  #code{
+    width:100%;height:100%;background:var(--bg);color:var(--text);border:none;
+    padding:12px;font-size:14px;line-height:1.5;resize:none;outline:none;
+    font-family:'Courier New',Courier,monospace;tab-size:4;
+  }
+  .editor-footer{
+    display:flex;justify-content:space-between;align-items:center;padding:8px 12px;
+    background:var(--surface);border-top:1px solid var(--surface2);font-size:12px;color:var(--muted)
+  }
+  .save-status{display:flex;align-items:center;gap:4px}
+  .save-dot{width:6px;height:6px;border-radius:50%;background:var(--success)}
+  .save-dot.pending{background:var(--muted)}
+
+  /* MODAL */
+  .modal{
+    position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);
+    z-index:100;display:none;align-items:center;justify-content:center;padding:20px;
+  }
+  .modal.show{display:flex}
+  .modal-box{
+    background:var(--surface);border-radius:var(--radius);padding:20px;width:100%;max-width:320px;
+    animation:pop .2s ease;
+  }
+  @keyframes pop{from{transform:scale(.9);opacity:0}to{transform:scale(1);opacity:1}}  .modal h3{margin-bottom:12px;font-size:17px}
+  .modal input{
+    width:100%;padding:10px;border-radius:8px;border:1px solid var(--surface2);
+    background:var(--bg);color:var(--text);font-size:14px;outline:none;margin-bottom:16px;
+  }
+  .modal-btns{display:flex;gap:10px}
+  .modal-btns button{flex:1;padding:10px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer}
+  .modal-btns .cancel{background:var(--surface2);color:var(--text)}
+  .modal-btns .confirm{background:var(--accent);color:#0f172a}
+
+  /* FAB */
+  .fab{
+    position:fixed;bottom:24px;right:20px;width:56px;height:56px;border-radius:50%;
+    background:var(--accent);color:#0f172a;font-size:28px;display:flex;align-items:center;
+    justify-content:center;box-shadow:var(--shadow);cursor:pointer;z-index:50;
+  }
+  .fab:active{transform:scale(.95)}
+
+  /* TOAST */
+  .toast{
+    position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+    background:var(--surface2);color:var(--text);padding:10px 16px;border-radius:20px;
+    font-size:13px;z-index:200;opacity:0;transition:opacity .2s;pointer-events:none;
+  }
+  .toast.show{opacity:1}
+
+  /* INPUT FILE HIDDEN */
+  #fileInput{display:none}
+
+  @media(prefers-color-scheme:light){
+    :root{--bg:#f8fafc;--surface:#ffffff;--surface2:#e2e8f0;--text:#0f172a;--muted:#64748b}
+    #code{color:var(--text)}
+    .modal-box,.file-card,#editor-top,.editor-footer{color:var(--text)}
+  }
+</style>
+</head>
+<body>
+
+<!-- FILE LIST VIEW -->
+<div id="listView" style="display:flex;flex-direction:column;height:100%">
+  <header>
+    <div class="logo"><span>📝</span> CodePad</div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Поиск файлов...">
+      <span>🔍</span>
+    </div>
+    <button class="btn" onclick="importFiles()" title="Загрузить файлы">📥</button>
+  </header>
+  <main id="fileList"></main>
+  <div class="fab" onclick="createNewFile()">+</div></div>
+
+<!-- EDITOR VIEW -->
+<div id="editorView" style="display:none;height:100%;flex-direction:column">
+  <div class="editor-top">
+    <button class="back" onclick="goBack()">←</button>
+    <div class="title" id="editorTitle" onclick="openRenameModal(currentFileId)">untitled.txt</div>
+    <button class="btn" onclick="exportFile(currentFileId)" title="Скачать">📤</button>
+  </div>
+  <div class="editor-toolbar">
+    <button class="toolbar-btn" id="modeToggle" onclick="toggleMode()">🔤 Текст</button>
+    <button class="toolbar-btn" onclick="insertTab()">⬜ Tab</button>
+    <button class="toolbar-btn" onclick="insertDate()">📅 Дата</button>
+    <button class="toolbar-btn" onclick="clearEditor()">🗑 Очистить</button>
+  </div>
+  <div class="editor-area">
+    <textarea id="code" placeholder="Начните писать..."></textarea>
+  </div>
+  <div class="editor-footer">
+    <div class="save-status"><span class="save-dot" id="saveDot"></span> <span id="saveText">Сохранено</span></div>
+    <span id="charCount">0 символов • 0 слов</span>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3 id="modalTitle">Новый файл</h3>
+    <input type="text" id="modalInput" placeholder="имя_файла.txt">
+    <div class="modal-btns">
+      <button class="cancel" onclick="closeModal()">Отмена</button>
+      <button class="confirm" id="modalConfirm">Создать</button>
+    </div>
+  </div>
+</div>
+
+<!-- HIDDEN FILE INPUT -->
+<input type="file" id="fileInput" multiple accept=".txt,.md,.js,.ts,.py,.html,.css,.json,.xml,.sql,.sh,.log,.csv">
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'codepad_files_v1';
+let files = {};
+let currentFileId = null;
+let saveTimer = null;
+let isCodeMode = false;
+let modalCallback = null;
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {  loadFiles();
+  renderList();
+  setupEventListeners();
+});
+
+function loadFiles() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    files = stored ? JSON.parse(stored) : {};
+  } catch(e) { files = {}; showToast('Ошибка чтения памяти'); }
+}
+
+function saveFiles() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+    updateSaveStatus(true);
+  } catch(e) { showToast('Память заполнена! Экспортируйте файлы.'); }
+}
+
+function updateSaveStatus(saved) {
+  const dot = document.getElementById('saveDot');
+  const txt = document.getElementById('saveText');
+  dot.className = saved ? 'save-dot' : 'save-dot pending';
+  txt.textContent = saved ? 'Сохранено' : 'Изменено';
+}
+
+function generateId() { return 'f_' + Date.now() + '_' + Math.random().toString(36).substr(2,6); }
+
+function createNewFile() {
+  showModal('Новый файл', 'заметки.txt', (name) => {
+    name = sanitizeName(name) || 'untitled.txt';
+    const id = generateId();
+    files[id] = { name, content: '', created: Date.now(), updated: Date.now() };
+    saveFiles();
+    openFile(id);
+    showToast('Файл создан');
+  });
+}
+
+function sanitizeName(name) {
+  return name.replace(/[\\/:*?"<>|]/g, '_').trim();
+}
+
+function openFile(id) {
+  if (!files[id]) return;
+  currentFileId = id;
+  document.getElementById('listView').style.display = 'none';
+  document.getElementById('editorView').style.display = 'flex';
+  document.getElementById('editorTitle').textContent = files[id].name;
+  document.getElementById('code').value = files[id].content;  isCodeMode = files[id].name.match(/\.(js|ts|py|html|css|json|xml|sql|sh|md|log|csv)$/i);
+  updateModeUI();
+  updateCharCount();
+  updateSaveStatus(true);
+  document.getElementById('code').focus();
+}
+
+function goBack() {
+  saveCurrentFile();
+  currentFileId = null;
+  document.getElementById('editorView').style.display = 'none';
+  document.getElementById('listView').style.display = 'flex';
+  renderList();
+}
+
+function saveCurrentFile() {
+  if (!currentFileId) return;
+  const content = document.getElementById('code').value;
+  files[currentFileId].content = content;
+  files[currentFileId].updated = Date.now();
+  saveFiles();
+}
+
+function autoSave() {
+  clearTimeout(saveTimer);
+  updateSaveStatus(false);
+  saveTimer = setTimeout(() => {
+    saveCurrentFile();
+  }, 800);
+  updateCharCount();
+}
+
+function updateCharCount() {
+  const txt = document.getElementById('code').value;
+  const chars = txt.length;
+  const words = txt.trim() === '' ? 0 : txt.trim().split(/\s+/).length;
+  document.getElementById('charCount').textContent = `${chars} символов • ${words} слов`;
+}
+
+function renderList() {
+  const container = document.getElementById('fileList');
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const sorted = Object.entries(files)
+    .filter(([_, f]) => f.name.toLowerCase().includes(search))
+    .sort((a, b) => b[1].updated - a[1].updated);
+
+  if (sorted.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="icon">📂</div><div>Нет файлов<br>Нажмите + чтобы создать или 📥 чтобы загрузить</div></div>`;
+    return;
+  }
+  container.innerHTML = sorted.map(([id, f]) => {
+    const preview = f.content.substring(0, 60).replace(/\n/g, ' ').replace(/</g, '<');
+    const date = new Date(f.updated).toLocaleDateString('ru-RU', {day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return `
+      <div class="file-card" onclick="openFile('${id}')">
+        <div class="f-name">${escapeHtml(f.name)}</div>
+        <div class="f-preview">${preview || '(пусто)'}</div>
+        <div class="f-meta"><span>📅 ${date}</span><span>📏 ${(f.content.length/1024).toFixed(1)} KB</span></div>
+        <div class="file-actions">
+          <button class="edit" onclick="event.stopPropagation();openRenameModal('${id}')">✏️ Переим.</button>
+          <button class="del" onclick="event.stopPropagation();confirmDelete('${id}')">🗑 Удалить</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function escapeHtml(str) { return str.replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>'); }
+
+function openRenameModal(id) {
+  const current = files[id].name;
+  showModal('Переименовать', current, (newName) => {
+    newName = sanitizeName(newName) || current;
+    files[id].name = newName;
+    files[id].updated = Date.now();
+    saveFiles();
+    if (currentFileId === id) document.getElementById('editorTitle').textContent = newName;
+    renderList();
+    showToast('Переименовано');
+  });
+}
+
+function confirmDelete(id) {
+  showModal('Удалить файл?', files[id].name, () => {
+    delete files[id];
+    saveFiles();
+    if (currentFileId === id) goBack();
+    else renderList();
+    showToast('Файл удалён');
+  });
+}
+
+function exportFile(id) {
+  const f = files[id];
+  if (!f) return;
+  const blob = new Blob([f.content], {type:'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = f.name;
+  document.body.appendChild(a); a.click();  document.body.removeChild(a); URL.revokeObjectURL(url);
+  showToast('Файл скачан');
+}
+
+function importFiles() {
+  document.getElementById('fileInput').click();
+}
+
+document.getElementById('fileInput').addEventListener('change', async (e) => {
+  const filesArr = Array.from(e.target.files);
+  if (!filesArr.length) return;
+  
+  let imported = 0;
+  for (const file of filesArr) {
+    if (!file.type.startsWith('text/') && !file.name.match(/\.(js|ts|py|html|css|json|xml|sql|sh|md|log|csv|txt)$/i)) {
+      showToast(`⚠️ ${file.name} пропущен (не текст)`);
+      continue;
+    }
+    const text = await file.text();
+    const id = generateId();
+    files[id] = { name: file.name, content: text, created: Date.now(), updated: Date.now() };
+    imported++;
+  }
+  saveFiles();
+  renderList();
+  showToast(`✅ Импортировано: ${imported}`);
+  e.target.value = '';
+});
+
+function toggleMode() {
+  isCodeMode = !isCodeMode;
+  updateModeUI();
+}
+
+function updateModeUI() {
+  const ta = document.getElementById('code');
+  const btn = document.getElementById('modeToggle');
+  if (isCodeMode) {
+    ta.style.fontFamily = "'Fira Code', 'Consolas', monospace";
+    ta.style.fontSize = '13px';
+    ta.style.lineHeight = '1.4';
+    ta.spellcheck = false;
+    btn.textContent = '💻 Код'; btn.classList.add('active');
+  } else {
+    ta.style.fontFamily = "'Courier New', Courier, monospace";
+    ta.style.fontSize = '14px';
+    ta.style.lineHeight = '1.5';
+    ta.spellcheck = true;
+    btn.textContent = '🔤 Текст'; btn.classList.remove('active');
+  }}
+
+function insertTab() { document.getElementById('code').focus(); document.execCommand('insertText', false, '    '); autoSave(); }
+function insertDate() { 
+  const d = new Date().toLocaleString('ru-RU'); 
+  document.getElementById('code').focus(); document.execCommand('insertText', false, d); autoSave(); 
+}
+function clearEditor() { 
+  if (confirm('Очистить содержимое?')) {
+    document.getElementById('code').value = ''; autoSave(); 
+  } 
+}
+
+function setupEventListeners() {
+  document.getElementById('code').addEventListener('input', autoSave);
+  document.getElementById('searchInput').addEventListener('input', renderList);
+  
+  // Prevent zoom on iOS
+  document.addEventListener('touchstart', (e) => { if(e.target.tagName==='TEXTAREA') e.target.focus(); });
+}
+
+function showModal(title, placeholder, callback) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalInput').placeholder = placeholder;
+  document.getElementById('modalInput').value = '';
+  modalCallback = callback;
+  document.getElementById('modal').classList.add('show');
+  document.getElementById('modalInput').focus();
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  modalCallback = null;
+}
+
+document.getElementById('modalConfirm').addEventListener('click', () => {
+  const val = document.getElementById('modalInput').value.trim();
+  if (modalCallback && val) modalCallback(val);
+  closeModal();
+});
+
+document.getElementById('modalInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('modalConfirm').click();
+});
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 's') { e.preventDefault(); saveCurrentFile(); showToast('Сохранено'); }
+    if (e.key === 'n' && !currentFileId) { e.preventDefault(); createNewFile(); }
+  }
+  if (e.key === 'Escape') { if (document.getElementById('modal').classList.contains('show')) closeModal(); else if (currentFileId) goBack(); }
+});
+</script>
+</body>
+</html>
